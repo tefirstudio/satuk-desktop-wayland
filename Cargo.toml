@@ -22,6 +22,7 @@ wayland-protocols = { version = "0.32.13", features = ["server"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 toml_edit = { version = "0.25", default-features = false, features = ["parse", "display"] }
+xkbcommon = { version = "0.9", default-features = false, features = ["wayland"] }
 
 [dev-dependencies]
 wayland-client = "0.31.15"

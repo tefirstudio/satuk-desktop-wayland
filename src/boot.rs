@@ -5,7 +5,7 @@ use calloop::generic::Generic;
 use calloop::signals::{Signal, Signals};
 use calloop::{EventLoop, Interest, Mode, PostAction};
 use satuk::output::Output as SatukOutput;
-use smithay::input::{SeatState, keyboard::XkbConfig};
+use smithay::input::SeatState;
 use smithay::reexports::wayland_server::Display;
 use smithay::wayland::socket::ListeningSocketSource;
 
@@ -132,17 +132,37 @@ pub fn run() -> i32 {
 
     let mut seat_state = SeatState::new();
     let mut seat = seat_state.new_wl_seat(&dh, "satuk");
-    let keyboard = match seat.add_keyboard(
-        XkbConfig {
-            rules: "evdev",
-            model: "pc105",
-            layout: "us",
-            variant: "",
-            options: None,
-        },
-        REPEAT_DELAY_MS,
-        REPEAT_RATE_MS,
-    ) {
+    let mut config = crate::keyboard::configured();
+    if !crate::keyboard::compiles(&config) {
+        let message = catalog.message(
+            &locale,
+            "error.keyboard_compile",
+            &[("rules", config.rules), ("layout", config.layout)],
+        );
+        log::emit(
+            "keyboard_compile_failed",
+            &clock,
+            &crate::keyboard::describe(&config),
+        );
+        config = crate::keyboard::fallback();
+        let mut fields = vec![("detail", message)];
+        fields.extend(crate::keyboard::describe(&config));
+        log::emit("keyboard_compile_fallback", &clock, &fields);
+        if !crate::keyboard::compiles(&config) {
+            let message = catalog.message(&locale, "error.keyboard", &[]);
+            let detail = format!(
+                "no keyboard rules compiled for layout {}",
+                crate::keyboard::LAYOUT
+            );
+            return fail(clock, message, vec![("detail", detail)]);
+        }
+    }
+    log::emit(
+        "keyboard_ready",
+        &clock,
+        &crate::keyboard::describe(&config),
+    );
+    let keyboard = match seat.add_keyboard(config, REPEAT_DELAY_MS, REPEAT_RATE_MS) {
         Ok(keyboard) => keyboard,
         Err(err) => {
             let message = catalog.message(&locale, "error.keyboard", &[]);

@@ -3,6 +3,7 @@
 pub mod boot;
 pub mod input;
 pub mod ipc;
+pub mod keyboard;
 pub mod launch;
 pub mod layers;
 pub mod locale;

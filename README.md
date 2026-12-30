@@ -46,7 +46,7 @@ Advertised to clients, with the version Smithay 0bb29c0 implements:
 - `wl_compositor` 5, `wl_surface`, `wl_subcompositor` and subsurfaces, `wl_region`
 - `wl_shm` 2 with `wl_shm_pool`, ARGB8888 and XRGB8888 among the supported formats
 - `xdg_wm_base` with the full toplevel lifecycle: initial and tiled configures, `ack_configure` serial tracking, title, app id, min and max sizes, parent (transient), window geometry, close requests, maximized and fullscreen state, plus `xdg_popup` configure basics and repositioning
-- `wl_seat` 8 with `wl_keyboard` (xkbcommon keymap, repeat info 400 ms delay and 25 ms rate, enter and leave with the focused surface) and `wl_pointer` (motion, button, axis, enter and leave with surface-local coordinates)
+- `wl_seat` 8 with `wl_keyboard` (xkbcommon keymap, repeat info 400 ms delay and 25 ms rate, enter and leave with the focused surface) and `wl_pointer` (motion, button, axis, enter and leave with surface-local coordinates). The keymap is published only after the compositor compiles its RMLVO combination (`evdev`, `pc105`, `us`) with the same xkbcommon the seat uses: the names are logged as `keyboard_ready`, and a compile failure reports a localized diagnostic and retries the stock `base` rules before giving up
 - `wl_output` 4 with modes, geometry, scale 1 and done events, plus `xdg_output`
 - `wl_data_device` selection plumbing (no transfer yet)
 - `xdg_decoration` 2 preferring server-side decorations

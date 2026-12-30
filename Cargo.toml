@@ -1,0 +1,35 @@
+[package]
+name = "satuk-desktop-wayland"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Satuk Wayland compositor built on Smithay with the shared Satuk desktop policy"
+
+[lib]
+name = "satukwayland"
+path = "src/lib.rs"
+
+[[bin]]
+name = "satuk-wayland"
+path = "src/main.rs"
+
+[dependencies]
+satuk-desktop-core = { git = "https://github.com/tefirstudio/satuk-desktop-core.git", rev = "f68153a9a4f30d1c1549eeaff2d2e4d260149804" }
+smithay = { git = "https://github.com/Smithay/smithay.git", rev = "0bb29c0e6719d72b8f77dfdd95d79cf0b6e78497", default-features = false, features = ["wayland_frontend", "renderer_pixman"] }
+x11rb = { version = "0.14", default-features = false }
+calloop = { version = "0.14.5", features = ["signals"] }
+wayland-protocols = { version = "0.32.13", features = ["server"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml_edit = { version = "0.25", default-features = false, features = ["parse", "display"] }
+xkbcommon = { version = "0.9", default-features = false, features = ["wayland"] }
+
+[dev-dependencies]
+wayland-client = "0.31.15"
+wayland-protocols = { version = "0.32.13", features = ["client"] }
+wayland-protocols-wlr = { version = "0.3.12", features = ["client"] }
+x11rb = { version = "0.14", default-features = false, features = ["xtest"] }
+nix = { version = "0.30", default-features = false, features = ["signal", "user"] }
+
+[lints.rust]
+unsafe_code = "forbid"

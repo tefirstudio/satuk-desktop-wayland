@@ -1,0 +1,8 @@
+[error]
+socket_taken = "Wayland socket {name} is already in use by another compositor"
+runtime_dir = "XDG_RUNTIME_DIR is not set or is not a directory"
+backend = "Failed to initialize the nested backend inside display {display}"
+keyboard = "Failed to initialize the keyboard"
+
+[info]
+starting = "Starting the Satuk Wayland compositor"

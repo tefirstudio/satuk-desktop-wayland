@@ -26,7 +26,7 @@ impl Default for Clock {
     }
 }
 
-pub fn emit(event: &str, clock: &Clock, fields: &[(&str, &str)]) {
+pub fn emit<S: AsRef<str> + std::fmt::Display>(event: &str, clock: &Clock, fields: &[(&str, S)]) {
     let mut record = serde_json::json!({
         "ts": clock.elapsed_ms(),
         "event": event,

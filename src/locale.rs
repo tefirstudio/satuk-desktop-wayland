@@ -177,7 +177,10 @@ mod tests {
     fn turkish_catalog_used_for_tr() {
         let catalog = Catalog::global();
         let turkish = Locale::detect(|_| Some("tr_TR.UTF-8".to_string()));
-        assert_eq!(catalog.message(&turkish, "error.socket_taken", &[("name", "wayland-7")]), "wayland-7 soketi başka bir derleyici tarafından kullanılıyor");
+        assert_eq!(
+            catalog.message(&turkish, "error.socket_taken", &[("name", "wayland-7")]),
+            "Wayland soketi wayland-7 başka bir derleyici tarafından kullanılıyor"
+        );
     }
 
     #[test]

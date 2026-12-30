@@ -213,12 +213,12 @@ fn demo_client_maps_and_the_ipc_socket_drives_the_live_desktop() {
                 "focus follows the freshly mapped demo window"
             );
         }
-        if let Ok(status) = demo.0.wait() {
-            if !status.success() {
-                eprintln!(
-                    "demo gate: the prebuilt demo client exits early against the pure Rust wayland server: {status}"
-                );
-            }
+        if let Ok(status) = demo.0.wait()
+            && !status.success()
+        {
+            eprintln!(
+                "demo gate: the prebuilt demo client exits early against the pure Rust wayland server: {status}"
+            );
         }
     }
 

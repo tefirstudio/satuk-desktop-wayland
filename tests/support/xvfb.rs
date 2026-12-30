@@ -2,8 +2,6 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use x11rb::connection::Connection;
-
 pub struct Xvfb {
     pub display: u32,
     child: Child,

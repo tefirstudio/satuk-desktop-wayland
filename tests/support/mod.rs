@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 pub mod client;
 pub mod compositor;
 pub mod jsonlog;
@@ -10,12 +12,8 @@ use std::sync::{Arc, Mutex};
 pub fn unique_runtime(name: &str) -> PathBuf {
     static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let unique = COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    let path = std::env::temp_dir().join(format!(
-        "satuk-{}-{}-{}",
-        name,
-        std::process::id(),
-        unique
-    ));
+    let path =
+        std::env::temp_dir().join(format!("satuk-{}-{}-{}", name, std::process::id(), unique));
     std::fs::create_dir_all(&path).expect("create runtime dir");
     path
 }

@@ -2,8 +2,8 @@
 
 pub mod boot;
 pub mod input;
-pub mod layers;
 pub mod launch;
+pub mod layers;
 pub mod locale;
 pub mod log;
 pub mod map;

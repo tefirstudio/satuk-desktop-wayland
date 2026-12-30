@@ -1,5 +1,7 @@
 use std::error::Error;
 
+use smithay::backend::allocator::Fourcc;
+use smithay::backend::renderer::pixman::PixmanRenderer;
 use smithay::backend::renderer::{
     Bind, Color32F, ExportMem, Frame, Offscreen, Renderer,
     element::{
@@ -8,14 +10,14 @@ use smithay::backend::renderer::{
     },
     utils::draw_render_elements,
 };
-use smithay::backend::renderer::pixman::PixmanRenderer;
-use smithay::utils::{Physical, Rectangle, Size as WlSize, Transform};
-use smithay::wayland::compositor::{SurfaceAttributes, TraversalAction, with_surface_tree_downward};
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::pixman;
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::Buffer as BufferCoords;
-use smithay::backend::allocator::Fourcc;
 use smithay::utils::Point;
+use smithay::utils::{Physical, Rectangle, Size as WlSize, Transform};
+use smithay::wayland::compositor::{
+    SurfaceAttributes, TraversalAction, with_surface_tree_downward,
+};
 
 use crate::layers;
 use crate::log;
@@ -32,10 +34,7 @@ pub struct FrameTarget {
 impl FrameTarget {
     pub fn new(width: i32, height: i32) -> Result<FrameTarget, Box<dyn Error>> {
         let mut renderer = PixmanRenderer::new()?;
-        let image = renderer.create_buffer(
-            Fourcc::Argb8888,
-            WlSize::new(width, height),
-        )?;
+        let image = renderer.create_buffer(Fourcc::Argb8888, WlSize::new(width, height))?;
         Ok(FrameTarget {
             renderer,
             image,
@@ -132,10 +131,11 @@ pub fn draw(
         }
     }
     for id in state.window_stack() {
-        if let Some(window) = state.windows.get(*id) {
-            if window.mapped && window.visible {
-                send_frames_surface_tree(window.surface(), state.clock.elapsed_ms());
-            }
+        if let Some(window) = state.windows.get(*id)
+            && window.mapped
+            && window.visible
+        {
+            send_frames_surface_tree(window.surface(), state.clock.elapsed_ms());
         }
     }
 

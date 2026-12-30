@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 
-use satuk::desktop::Desktop;
-use satuk::diagnostic::Diagnostic;
-use satuk::event::Event;
 use satuk::bindings::{Action, Chord};
 use satuk::config::Config;
+use satuk::desktop::Desktop;
+use satuk::diagnostic::Diagnostic;
 use satuk::effect::Effect;
+use satuk::event::Event;
 use satuk::output::Output;
 
 pub struct Policy {
@@ -62,10 +62,5 @@ impl Policy {
 }
 
 pub fn fallback_diagnostic() -> Diagnostic {
-    Diagnostic::error(
-        "config.unavailable",
-        "config parse unavailable",
-        None,
-        None,
-    )
+    Diagnostic::error("config.unavailable", "config parse unavailable", None, None)
 }

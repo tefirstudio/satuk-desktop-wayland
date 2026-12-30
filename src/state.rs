@@ -4,15 +4,12 @@ use satuk::effect::Effect;
 use satuk::event::{Drag, DragKind, Event, Phase, Request};
 use satuk::geometry::{Edges, Pos, Rect, Size};
 use satuk::window::{Kind, WindowId, WindowSpec};
-use smithay::backend::input::{
-    AxisRelativeDirection, AxisSource, ButtonState, KeyState,
-};
-use smithay::wayland::buffer::BufferHandler;
+use smithay::backend::input::{AxisRelativeDirection, AxisSource, ButtonState, KeyState};
 use smithay::backend::renderer::utils::on_commit_buffer_handler;
+use smithay::input::keyboard::{FilterResult, KeyboardHandle};
 use smithay::input::pointer::{
     AxisFrame, ButtonEvent as PointerButtonEvt, CursorImageStatus, MotionEvent, PointerHandle,
 };
-use smithay::input::keyboard::{FilterResult, KeyboardHandle};
 use smithay::input::{Seat, SeatHandler, SeatState};
 use smithay::reexports::wayland_server::backend::{
     ClientData, ClientId, DisconnectReason, GlobalId,
@@ -23,15 +20,16 @@ use smithay::reexports::wayland_server::protocol::{
 };
 use smithay::reexports::wayland_server::{Client, DisplayHandle};
 use smithay::utils::{Logical, Point, SERIAL_COUNTER, Serial, Size as WlSize};
+use smithay::wayland::buffer::BufferHandler;
 use smithay::wayland::compositor::{
     CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes, with_states,
 };
 use smithay::wayland::fractional_scale::{FractionalScaleHandler, FractionalScaleManagerState};
 use smithay::wayland::pointer_constraints::PointerConstraintsHandler;
+use smithay::wayland::selection::SelectionHandler;
 use smithay::wayland::selection::data_device::{
     DataDeviceHandler, DataDeviceState, WaylandDndGrabHandler,
 };
-use smithay::wayland::selection::SelectionHandler;
 use smithay::wayland::shell::wlr_layer::{
     Layer, LayerSurface, LayerSurfaceConfigure, WlrLayerShellHandler, WlrLayerShellState,
 };
@@ -46,9 +44,9 @@ use wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1
 use wayland_protocols::xdg::shell::server::xdg_toplevel::{self, ResizeEdge};
 
 use crate::input as keymap;
+use crate::launch;
 use crate::layers::{self, LayerEntry};
 use crate::locale::{Catalog, Locale};
-use crate::launch;
 use crate::log::{self, Clock};
 use crate::map::WindowMap;
 use crate::outputs::OutputEntry;
@@ -105,6 +103,7 @@ pub struct Satuk {
 }
 
 impl Satuk {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         clock: Clock,
         catalog: &'static Catalog,
@@ -224,23 +223,23 @@ impl Satuk {
                     let previous = self.focused;
                     if previous != window {
                         self.focused = window;
-                        if let Some(old) = previous.and_then(|id| self.windows.get_mut(id)) {
-                            if old.toplevel.alive() && old.mapped {
-                                old.toplevel.with_pending_state(|state| {
-                                    state.states.unset(xdg_toplevel::State::Activated)
-                                });
-                                flush.push(old.id);
-                            }
+                        if let Some(old) = previous.and_then(|id| self.windows.get_mut(id))
+                            && old.toplevel.alive()
+                            && old.mapped
+                        {
+                            old.toplevel.with_pending_state(|state| {
+                                state.states.unset(xdg_toplevel::State::Activated)
+                            });
+                            flush.push(old.id);
                         }
-                        if let Some(id) = window {
-                            if let Some(entry) = self.windows.get_mut(id) {
-                                if entry.toplevel.alive() {
-                                    entry.toplevel.with_pending_state(|state| {
-                                        state.states.set(xdg_toplevel::State::Activated)
-                                    });
-                                    flush.push(id);
-                                }
-                            }
+                        if let Some(id) = window
+                            && let Some(entry) = self.windows.get_mut(id)
+                            && entry.toplevel.alive()
+                        {
+                            entry.toplevel.with_pending_state(|state| {
+                                state.states.set(xdg_toplevel::State::Activated)
+                            });
+                            flush.push(id);
                         }
                     }
                     if self.layer_keyboard.is_none() {
@@ -271,10 +270,10 @@ impl Satuk {
                     self.dirty = true;
                 }
                 Effect::Close { window } => {
-                    if let Some(entry) = self.windows.get(window) {
-                        if entry.toplevel.alive() {
-                            entry.toplevel.send_close();
-                        }
+                    if let Some(entry) = self.windows.get(window)
+                        && entry.toplevel.alive()
+                    {
+                        entry.toplevel.send_close();
                     }
                 }
                 Effect::Bindings(_) => {}
@@ -298,27 +297,27 @@ impl Satuk {
                 continue;
             }
             let pending = self.windows.get(id).map(|entry| entry.toplevel.clone());
-            if let Some(toplevel) = pending {
-                if let Some(serial) = toplevel.send_pending_configure() {
-                    let rect = self.windows.get(id).map(|entry| entry.configured);
-                    if let Some(entry) = self.windows.get_mut(id) {
-                        entry.acked = false;
-                        entry.last_configure = Some(serial);
-                    }
-                    let rect = rect.unwrap_or_default();
-                    log::emit(
-                        "configure",
-                        &self.clock,
-                        &[
-                            ("id", id.0.to_string()),
-                            ("serial", format!("{serial:?}")),
-                            ("x", rect.x.to_string()),
-                            ("y", rect.y.to_string()),
-                            ("width", rect.w.to_string()),
-                            ("height", rect.h.to_string()),
-                        ],
-                    );
+            if let Some(toplevel) = pending
+                && let Some(serial) = toplevel.send_pending_configure()
+            {
+                let rect = self.windows.get(id).map(|entry| entry.configured);
+                if let Some(entry) = self.windows.get_mut(id) {
+                    entry.acked = false;
+                    entry.last_configure = Some(serial);
                 }
+                let rect = rect.unwrap_or_default();
+                log::emit(
+                    "configure",
+                    &self.clock,
+                    &[
+                        ("id", id.0.to_string()),
+                        ("serial", format!("{serial:?}")),
+                        ("x", rect.x.to_string()),
+                        ("y", rect.y.to_string()),
+                        ("width", rect.w.to_string()),
+                        ("height", rect.h.to_string()),
+                    ],
+                );
             }
         }
     }
@@ -347,7 +346,7 @@ impl Satuk {
         let mut app_id = None;
         let mut parent = None;
         let mut min = Size::default();
-        let _ = with_states(surface, |states| {
+        with_states(surface, |states| {
             if let Some(data) = states.data_map.get::<XdgToplevelSurfaceData>() {
                 let attributes = data.lock().unwrap();
                 title = attributes.title.clone();
@@ -481,29 +480,32 @@ impl Satuk {
                 let serial = SERIAL_COUNTER.next_serial();
                 let time = smithay::backend::input::InputTime::now();
                 let keyboard = self.keyboard.clone();
-                keyboard.input::<(), _>(self, smithay::input::keyboard::Keycode::from(code as u16), state, serial, time, |satuk, mods, keysym| {
-                    if state != KeyState::Pressed {
-                        return FilterResult::Forward;
-                    }
-                    let sym = keysym
-                        .raw_latin_sym_or_raw_current_sym()
-                        .unwrap_or_else(|| keysym.modified_sym());
-                    let Some(chord) = keymap::chord(mods, sym) else {
-                        return FilterResult::Forward;
-                    };
-                    if satuk.policy.is_bound(&chord) {
-                        let effects = satuk.policy.apply(Event::Key(chord));
-                        satuk.handle_effects(effects);
-                        log::emit(
-                            "binding",
-                            &satuk.clock,
-                            &[("chord", chord.to_string())],
-                        );
-                        FilterResult::Intercept(())
-                    } else {
-                        FilterResult::Forward
-                    }
-                });
+                keyboard.input::<(), _>(
+                    self,
+                    smithay::input::keyboard::Keycode::from(code as u16),
+                    state,
+                    serial,
+                    time,
+                    |satuk, mods, keysym| {
+                        if state != KeyState::Pressed {
+                            return FilterResult::Forward;
+                        }
+                        let sym = keysym
+                            .raw_latin_sym_or_raw_current_sym()
+                            .unwrap_or_else(|| keysym.modified_sym());
+                        let Some(chord) = keymap::chord(mods, sym) else {
+                            return FilterResult::Forward;
+                        };
+                        if satuk.policy.is_bound(&chord) {
+                            let effects = satuk.policy.apply(Event::Key(chord));
+                            satuk.handle_effects(effects);
+                            log::emit("binding", &satuk.clock, &[("chord", chord.to_string())]);
+                            FilterResult::Intercept(())
+                        } else {
+                            FilterResult::Forward
+                        }
+                    },
+                );
                 self.dirty = true;
             }
             crate::x11::WindowEvent::Motion { x, y } => {
@@ -518,16 +520,15 @@ impl Satuk {
                 }
                 if state == ButtonState::Pressed {
                     let under = self.hit_test(self.pointer_location);
-                    if let Some((surface, _)) = under {
-                        if let Some(id) = self.windows.id_for_surface(&surface) {
-                            if self.focused != Some(id) {
-                                let effects = self.apply(Event::WindowRequest {
-                                    window: id,
-                                    request: Request::Activate,
-                                });
-                                self.handle_effects(effects);
-                            }
-                        }
+                    if let Some((surface, _)) = under
+                        && let Some(id) = self.windows.id_for_surface(&surface)
+                        && self.focused != Some(id)
+                    {
+                        let effects = self.apply(Event::WindowRequest {
+                            window: id,
+                            request: Request::Activate,
+                        });
+                        self.handle_effects(effects);
                     }
                 }
                 let pointer = self.pointer.clone();
@@ -693,7 +694,11 @@ impl Satuk {
             let still_holds = self
                 .layer_list
                 .get(index)
-                .and_then(|entry| self.layer_keyboard.as_ref().map(|held| held == entry.wl_surface()))
+                .and_then(|entry| {
+                    self.layer_keyboard
+                        .as_ref()
+                        .map(|held| held == entry.wl_surface())
+                })
                 .unwrap_or(false);
             if still_holds {
                 self.layer_keyboard = None;
@@ -819,7 +824,7 @@ impl XdgShellHandler for Satuk {
 
     fn new_popup(&mut self, surface: PopupSurface, positioner: PositionerState) {
         let geometry = positioner.get_geometry();
-        let _ = surface.with_pending_state(|state| {
+        surface.with_pending_state(|state| {
             state.geometry = geometry;
             state.positioner = positioner;
         });
@@ -828,10 +833,15 @@ impl XdgShellHandler for Satuk {
 
     fn grab(&mut self, _surface: PopupSurface, _seat: wl_seat::WlSeat, _serial: Serial) {}
 
-    fn reposition_request(&mut self, surface: PopupSurface, positioner: PositionerState, token: u32) {
+    fn reposition_request(
+        &mut self,
+        surface: PopupSurface,
+        positioner: PositionerState,
+        token: u32,
+    ) {
         surface.send_repositioned(token);
         let geometry = positioner.get_geometry();
-        let _ = surface.with_pending_state(|state| {
+        surface.with_pending_state(|state| {
             state.geometry = geometry;
             state.positioner = positioner;
         });
@@ -880,7 +890,11 @@ impl XdgShellHandler for Satuk {
         self.handle_effects(effects);
     }
 
-    fn fullscreen_request(&mut self, surface: ToplevelSurface, _output: Option<wl_output::WlOutput>) {
+    fn fullscreen_request(
+        &mut self,
+        surface: ToplevelSurface,
+        _output: Option<wl_output::WlOutput>,
+    ) {
         let Some(id) = self.windows.id_for_surface(surface.wl_surface()) else {
             return;
         };
@@ -924,10 +938,7 @@ impl XdgShellHandler for Satuk {
                 log::emit(
                     "ack_configure",
                     &self.clock,
-                    &[
-                        ("id", id.0.to_string()),
-                        ("serial", format!("{serial:?}")),
-                    ],
+                    &[("id", id.0.to_string()), ("serial", format!("{serial:?}"))],
                 );
             }
         }
@@ -983,7 +994,12 @@ impl WlrLayerShellHandler for Satuk {
         self.dirty = true;
     }
 
-    fn ack_configure(&mut self, _surface: wl_surface::WlSurface, _configure: LayerSurfaceConfigure) {}
+    fn ack_configure(
+        &mut self,
+        _surface: wl_surface::WlSurface,
+        _configure: LayerSurfaceConfigure,
+    ) {
+    }
 
     fn layer_destroyed(&mut self, surface: LayerSurface) {
         self.remove_layer(&surface);

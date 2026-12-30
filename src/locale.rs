@@ -55,7 +55,11 @@ fn language_of(tag: &str) -> String {
         Some(position) => &text[..position],
         None => text,
     };
-    let base = text.split(['-', '_']).next().unwrap_or("").to_ascii_lowercase();
+    let base = text
+        .split(['-', '_'])
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
     if base.len() < 2 || !base.chars().all(|c| c.is_ascii_alphabetic()) {
         return "en".to_string();
     }
@@ -144,13 +148,11 @@ mod tests {
         .collect();
         let locale = Locale::detect(|name| table.get(name).cloned());
         assert_eq!(locale.language, "de");
-        let without_all: HashMap<&str, String> = [
-            ("LC_MESSAGES", "tr_TR.UTF-8"),
-            ("LANG", "en_US.UTF-8"),
-        ]
-        .into_iter()
-        .map(|(key, value)| (key, value.to_string()))
-        .collect();
+        let without_all: HashMap<&str, String> =
+            [("LC_MESSAGES", "tr_TR.UTF-8"), ("LANG", "en_US.UTF-8")]
+                .into_iter()
+                .map(|(key, value)| (key, value.to_string()))
+                .collect();
         let locale = Locale::detect(|name| table.get(name).cloned());
         assert_eq!(locale.language, "de");
         let locale = Locale::detect(|name| without_all.get(name).cloned());

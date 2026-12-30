@@ -89,10 +89,10 @@ pub fn default_name() -> String {
 }
 
 pub fn default_name_from(lookup: impl Fn(&str) -> Option<String>) -> String {
-    if let Some(value) = lookup(INTERNAL_SOCKET_VAR) {
-        if !value.is_empty() {
-            return value;
-        }
+    if let Some(value) = lookup(INTERNAL_SOCKET_VAR)
+        && !value.is_empty()
+    {
+        return value;
     }
     match lookup("WAYLAND_DISPLAY") {
         Some(value) if !value.is_empty() => value,

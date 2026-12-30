@@ -1,6 +1,6 @@
 use satuk::bindings::{Chord, Key, Modifiers};
 use satuk::event::Anchor;
-use smithay::input::keyboard::{Keysym, keysyms, ModifiersState};
+use smithay::input::keyboard::{Keysym, ModifiersState, keysyms};
 use wayland_protocols::xdg::shell::server::xdg_toplevel::ResizeEdge;
 
 pub fn is_modifier(keysym: Keysym) -> bool {
@@ -81,10 +81,10 @@ pub fn satuk_key(keysym: Keysym) -> Option<Key> {
     if let Some(found) = named_key(keysym) {
         return Some(found);
     }
-    if let Some(character) = keysym.key_char() {
-        if character.is_ascii_graphic() {
-            return Some(Key::Char(character.to_ascii_uppercase()));
-        }
+    if let Some(character) = keysym.key_char()
+        && character.is_ascii_graphic()
+    {
+        return Some(Key::Char(character.to_ascii_uppercase()));
     }
     None
 }
@@ -111,12 +111,16 @@ pub fn chord(mods: &ModifiersState, keysym: Keysym) -> Option<Chord> {
 }
 
 pub fn anchor_from_edge(edge: ResizeEdge) -> Anchor {
-    let top = edge == ResizeEdge::Top || edge == ResizeEdge::TopLeft || edge == ResizeEdge::TopRight;
-    let bottom =
-        edge == ResizeEdge::Bottom || edge == ResizeEdge::BottomLeft || edge == ResizeEdge::BottomRight;
-    let left = edge == ResizeEdge::Left || edge == ResizeEdge::TopLeft || edge == ResizeEdge::BottomLeft;
-    let right =
-        edge == ResizeEdge::Right || edge == ResizeEdge::TopRight || edge == ResizeEdge::BottomRight;
+    let top =
+        edge == ResizeEdge::Top || edge == ResizeEdge::TopLeft || edge == ResizeEdge::TopRight;
+    let bottom = edge == ResizeEdge::Bottom
+        || edge == ResizeEdge::BottomLeft
+        || edge == ResizeEdge::BottomRight;
+    let left =
+        edge == ResizeEdge::Left || edge == ResizeEdge::TopLeft || edge == ResizeEdge::BottomLeft;
+    let right = edge == ResizeEdge::Right
+        || edge == ResizeEdge::TopRight
+        || edge == ResizeEdge::BottomRight;
     if left && top {
         Anchor::TopLeft
     } else if right && top {

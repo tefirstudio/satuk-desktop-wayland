@@ -5,8 +5,11 @@ pub fn parse(line: &str) -> Option<Value> {
 }
 
 pub fn event_of(line: &str) -> Option<String> {
-    parse(line)
-        .and_then(|value| value.get("event").and_then(|name| name.as_str().map(String::from)))
+    parse(line).and_then(|value| {
+        value
+            .get("event")
+            .and_then(|name| name.as_str().map(String::from))
+    })
 }
 
 pub fn matching(lines: &[String], event: &str) -> Vec<Value> {

@@ -46,7 +46,8 @@ fn layer_exclusive_zone_reserves_the_top_edge() {
     second.layer_surface(1366, 32);
     let layer_size = second.wait_layer_configure(15);
     assert_eq!(
-        layer_size, (1366, 32),
+        layer_size,
+        (1366, 32),
         "the layer surface fills the top edge"
     );
     second.draw_layer(0xFF005500);
@@ -71,8 +72,10 @@ fn layer_exclusive_zone_reserves_the_top_edge() {
     assert!(
         layer_configures
             .iter()
-            .any(|entry| entry.get("y").and_then(|value| value.as_str()) == Some("0")
-                && entry.get("height").and_then(|value| value.as_str()) == Some("32")),
+            .any(
+                |entry| entry.get("y").and_then(|value| value.as_str()) == Some("0")
+                    && entry.get("height").and_then(|value| value.as_str()) == Some("32")
+            ),
         "the layer surface sits at the top edge"
     );
 

@@ -12,7 +12,8 @@ fn compositor_boots_maps_client_and_exits_cleanly() {
     let xvfb = Xvfb::start();
     let runtime = unique_runtime("boot");
     let socket_name = format!("wayland-boot-{}", std::process::id());
-    let mut compositor = Compositor::start(xvfb.env_display(), socket_name.clone(), runtime.clone());
+    let mut compositor =
+        Compositor::start(xvfb.env_display(), socket_name.clone(), runtime.clone());
 
     assert!(compositor.socket_path().exists(), "socket file exists");
     assert!(
@@ -25,7 +26,11 @@ fn compositor_boots_maps_client_and_exits_cleanly() {
     client.create_toplevel("boot", "satuk-test");
     let size = client.wait_toplevel_configure(15);
     client.draw_toplevel(0xFF00FF00);
-    assert_eq!(size, (0, 0), "initial configure leaves the size to the client");
+    assert_eq!(
+        size,
+        (0, 0),
+        "initial configure leaves the size to the client"
+    );
 
     assert!(
         compositor.wait_log("first_frame", 15),

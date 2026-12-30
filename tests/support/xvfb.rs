@@ -34,7 +34,11 @@ impl Xvfb {
                     std::thread::sleep(Duration::from_millis(200));
                     return Xvfb { display, child };
                 }
-                if child.try_wait().map(|status| status.is_some()).unwrap_or(true) {
+                if child
+                    .try_wait()
+                    .map(|status| status.is_some())
+                    .unwrap_or(true)
+                {
                     break;
                 }
                 std::thread::sleep(Duration::from_millis(50));

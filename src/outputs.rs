@@ -1,9 +1,9 @@
+use satuk::geometry::Rect;
+use satuk::output::OutputId;
 use smithay::output::{Mode, Output, PhysicalProperties, Scale, Subpixel};
 use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::utils::Transform;
 use smithay::wayland::output::OutputHandler;
-use satuk::geometry::Rect;
-use satuk::output::OutputId;
 
 use crate::state::Satuk;
 
@@ -21,7 +21,11 @@ pub fn create(dh: &DisplayHandle, width: i32, height: i32) -> OutputEntry {
     let output = Output::new(
         OUTPUT_NAME.to_string(),
         PhysicalProperties {
-            size: ((width as f32 * 0.264) as i32, (height as f32 * 0.264) as i32).into(),
+            size: (
+                (width as f32 * 0.264) as i32,
+                (height as f32 * 0.264) as i32,
+            )
+                .into(),
             subpixel: Subpixel::Unknown,
             make: "Satuk".into(),
             model: "nested".into(),

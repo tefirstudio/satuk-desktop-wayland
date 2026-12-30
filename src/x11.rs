@@ -3,13 +3,13 @@ use std::os::fd::{AsFd, OwnedFd};
 
 use smithay::backend::input::{ButtonState, KeyState};
 use x11rb::connection::Connection;
-use x11rb::protocol::xproto::{
-    Atom, AtomEnum, CreateGCAux, CreateWindowAux, EventMask, Gcontext, ImageFormat,
-    InputFocus, Window, WindowClass,
-};
 use x11rb::protocol::xproto::ConnectionExt as XProtoConnectionExt;
-use x11rb::wrapper::ConnectionExt as WrapperConnectionExt;
+use x11rb::protocol::xproto::{
+    Atom, AtomEnum, CreateGCAux, CreateWindowAux, EventMask, Gcontext, ImageFormat, InputFocus,
+    Window, WindowClass,
+};
 use x11rb::rust_connection::RustConnection;
+use x11rb::wrapper::ConnectionExt as WrapperConnectionExt;
 
 pub const WINDOW_TITLE: &str = "satuk-wayland";
 
@@ -75,7 +75,11 @@ impl X11Window {
             &values,
         )?;
         let gc = conn.generate_id()?;
-        conn.create_gc(gc, window, &CreateGCAux::new().foreground(screen.black_pixel))?;
+        conn.create_gc(
+            gc,
+            window,
+            &CreateGCAux::new().foreground(screen.black_pixel),
+        )?;
         let wm_protocols = conn.intern_atom(false, b"WM_PROTOCOLS")?.reply()?.atom;
         let wm_delete = conn.intern_atom(false, b"WM_DELETE_WINDOW")?.reply()?.atom;
         conn.change_property32(
@@ -106,7 +110,8 @@ impl X11Window {
     }
 
     pub fn refocus(&self) -> Result<(), Box<dyn Error>> {
-        self.conn.set_input_focus(InputFocus::PARENT, self.window, 0u32)?;
+        self.conn
+            .set_input_focus(InputFocus::PARENT, self.window, 0u32)?;
         self.conn.flush()?;
         Ok(())
     }
@@ -162,12 +167,11 @@ impl X11Window {
                 x11rb::protocol::Event::Expose(_) => {
                     events.push(WindowEvent::Damage);
                 }
-                x11rb::protocol::Event::ClientMessage(message) => {
+                x11rb::protocol::Event::ClientMessage(message)
                     if message.type_ == self.delete_atom
-                        && message.data.as_data32()[0] == self.delete_atom
-                    {
-                        events.push(WindowEvent::Close);
-                    }
+                        && message.data.as_data32()[0] == self.delete_atom =>
+                {
+                    events.push(WindowEvent::Close);
                 }
                 _ => {}
             }

@@ -21,7 +21,10 @@ pub fn launch(state: &mut Satuk, app: App) {
         log::emit(
             "launch",
             &state.clock,
-            &[("app", name.clone().as_str()), ("status", "no desktop file configured")],
+            &[
+                ("app", name.clone().as_str()),
+                ("status", "no desktop file configured"),
+            ],
         );
         return;
     };
@@ -29,7 +32,10 @@ pub fn launch(state: &mut Satuk, app: App) {
         log::emit(
             "launch",
             &state.clock,
-            &[("app", name.clone().as_str()), ("status", "invalid desktop id")],
+            &[
+                ("app", name.clone().as_str()),
+                ("status", "invalid desktop id"),
+            ],
         );
         return;
     }
@@ -74,7 +80,9 @@ mod tests {
     #[test]
     fn desktop_ids_are_validated() {
         assert!(is_valid_desktop_id("org.gnome.Terminal"));
-        assert!(is_valid_desktop_id("org.gnome.Console.desktop".trim_end_matches(".desktop")));
+        assert!(is_valid_desktop_id(
+            "org.gnome.Console.desktop".trim_end_matches(".desktop")
+        ));
         assert!(!is_valid_desktop_id(""));
         assert!(!is_valid_desktop_id("with space"));
         assert!(!is_valid_desktop_id("with/slash"));

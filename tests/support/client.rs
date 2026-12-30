@@ -4,16 +4,24 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use wayland_client::globals::{GlobalList, GlobalListContents, registry_queue_init};
+use wayland_client::protocol::wl_buffer::WlBuffer;
+use wayland_client::protocol::wl_keyboard::WlKeyboard;
 use wayland_client::protocol::{
-    wl_buffer, wl_compositor::WlCompositor, wl_keyboard, wl_output::WlOutput, wl_registry,
-    wl_seat::{self, WlSeat}, wl_shm::{self, WlShm}, wl_shm_pool::{self, WlShmPool},
+    wl_buffer,
+    wl_compositor::WlCompositor,
+    wl_keyboard,
+    wl_output::WlOutput,
+    wl_registry,
+    wl_seat::{self, WlSeat},
+    wl_shm::{self, WlShm},
+    wl_shm_pool::{self, WlShmPool},
     wl_surface::{self, WlSurface},
 };
-use wayland_client::protocol::wl_keyboard::WlKeyboard;
-use wayland_client::protocol::wl_buffer::WlBuffer;
 use wayland_client::{Connection, Dispatch, QueueHandle, WEnum};
 use wayland_protocols::xdg::shell::client::{
-    xdg_surface::{self, XdgSurface}, xdg_toplevel::{self, XdgToplevel}, xdg_wm_base::{self, XdgWmBase},
+    xdg_surface::{self, XdgSurface},
+    xdg_toplevel::{self, XdgToplevel},
+    xdg_wm_base::{self, XdgWmBase},
 };
 use wayland_protocols_wlr::layer_shell::v1::client::{
     zwlr_layer_shell_v1::{self, ZwlrLayerShellV1},
@@ -127,15 +135,17 @@ impl Client {
                 .expect("bind xdg_wm_base");
             self.wm_base = Some(wm_base);
         }
-        if self.layer_shell.is_none() {
-            if let Ok(layer_shell) = globals.bind::<ZwlrLayerShellV1, _, _>(&self.qh, 1..=5, ()) {
-                self.layer_shell = Some(layer_shell);
-            }
+        if self.layer_shell.is_none()
+            && let Ok(layer_shell) = globals.bind::<ZwlrLayerShellV1, _, _>(&self.qh, 1..=5, ())
+        {
+            self.layer_shell = Some(layer_shell);
         }
     }
 
     pub fn roundtrip(&mut self) {
-        self.queue.roundtrip(&mut self.state).expect("client roundtrip");
+        self.queue
+            .roundtrip(&mut self.state)
+            .expect("client roundtrip");
         self.queue.flush().expect("client flush");
     }
 
@@ -477,7 +487,7 @@ impl Dispatch<XdgToplevel, ()> for State {
             xdg_toplevel::Event::Configure { width, height, .. } => {
                 state.toplevel_configure = Some((width, height));
             }
-            xdg_toplevel::Event::Close { .. } => {
+            xdg_toplevel::Event::Close => {
                 state.close_requested = true;
             }
             _ => {}
@@ -515,7 +525,7 @@ impl Dispatch<ZwlrLayerSurfaceV1, ()> for State {
                 state.layer_configure = Some((width as i32, height as i32));
                 state.layer_serial = Some(serial);
             }
-            zwlr_layer_surface_v1::Event::Closed { .. } => {
+            zwlr_layer_surface_v1::Event::Closed => {
                 state.close_requested = true;
             }
             _ => {}

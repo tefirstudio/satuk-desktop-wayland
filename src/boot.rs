@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use calloop::signals::{Signal, Signals};
 use calloop::generic::Generic;
+use calloop::signals::{Signal, Signals};
 use calloop::{EventLoop, Interest, Mode, PostAction};
 use satuk::output::Output as SatukOutput;
 use smithay::input::{SeatState, keyboard::XkbConfig};
@@ -56,8 +56,7 @@ fn reexec_without_wayland_environment() -> Result<std::convert::Infallible, Stri
 }
 
 pub fn run() -> i32 {
-    if std::env::var_os("WAYLAND_DISPLAY").is_some()
-        || std::env::var_os("WAYLAND_SOCKET").is_some()
+    if std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var_os("WAYLAND_SOCKET").is_some()
     {
         let clock = Clock::new();
         let detail = match reexec_without_wayland_environment() {
@@ -73,11 +72,7 @@ pub fn run() -> i32 {
     let clock = Clock::new();
     let locale = Locale::detect_from_environment();
     let catalog = Catalog::global();
-    log::emit(
-        "starting",
-        &clock,
-        &[("socket", socket::default_name())],
-    );
+    log::emit("starting", &clock, &[("socket", socket::default_name())]);
 
     let name = socket::default_name();
     let path = match socket::prepare(&name) {
@@ -94,7 +89,8 @@ pub fn run() -> i32 {
         Ok(window) => window,
         Err(err) => {
             let detail = std::env::var("DISPLAY").unwrap_or_default();
-            let message = catalog.message(&locale, "error.backend", &[("display", detail.as_str())]);
+            let message =
+                catalog.message(&locale, "error.backend", &[("display", detail.as_str())]);
             return fail(
                 clock,
                 message,
@@ -220,31 +216,37 @@ pub fn run() -> i32 {
         })
         .is_err()
     {
-        return fail(clock, "failed to register socket source".to_string(), Vec::new());
+        return fail(
+            clock,
+            "failed to register socket source".to_string(),
+            Vec::new(),
+        );
     }
 
     if handle
         .insert_source(
             Generic::new(x11_fd, Interest::READ, Mode::Level),
-            |_, _, data: &mut LoopData| {
-                match data.window.drain_events() {
-                    Ok(events) => {
-                        for event in events {
-                            data.state.on_window_event(event);
-                        }
-                        Ok(PostAction::Continue)
+            |_, _, data: &mut LoopData| match data.window.drain_events() {
+                Ok(events) => {
+                    for event in events {
+                        data.state.on_window_event(event);
                     }
-                    Err(err) => {
-                        let detail = err.to_string();
-                        log::emit("x11_error", &data.state.clock, &[("error", detail)]);
-                        Ok(PostAction::Remove)
-                    }
+                    Ok(PostAction::Continue)
+                }
+                Err(err) => {
+                    let detail = err.to_string();
+                    log::emit("x11_error", &data.state.clock, &[("error", detail)]);
+                    Ok(PostAction::Remove)
                 }
             },
         )
         .is_err()
     {
-        return fail(clock, "failed to register x11 source".to_string(), Vec::new());
+        return fail(
+            clock,
+            "failed to register x11 source".to_string(),
+            Vec::new(),
+        );
     }
 
     let display_fd = match data.display.backend().poll_fd().try_clone_to_owned() {
@@ -254,20 +256,22 @@ pub fn run() -> i32 {
     if handle
         .insert_source(
             Generic::new(display_fd, Interest::READ, Mode::Level),
-            |_, _, data: &mut LoopData| {
-                match data.display.dispatch_clients(&mut data.state) {
-                    Ok(_) => Ok(PostAction::Continue),
-                    Err(err) => {
-                        let detail = err.to_string();
-                        log::emit("display_error", &data.state.clock, &[("error", detail)]);
-                        Ok(PostAction::Remove)
-                    }
+            |_, _, data: &mut LoopData| match data.display.dispatch_clients(&mut data.state) {
+                Ok(_) => Ok(PostAction::Continue),
+                Err(err) => {
+                    let detail = err.to_string();
+                    log::emit("display_error", &data.state.clock, &[("error", detail)]);
+                    Ok(PostAction::Remove)
                 }
             },
         )
         .is_err()
     {
-        return fail(clock, "failed to register display source".to_string(), Vec::new());
+        return fail(
+            clock,
+            "failed to register display source".to_string(),
+            Vec::new(),
+        );
     }
 
     let signals = match Signals::new(&[Signal::SIGINT, Signal::SIGTERM]) {
@@ -286,7 +290,11 @@ pub fn run() -> i32 {
         })
         .is_err()
     {
-        return fail(clock, "failed to register signal source".to_string(), Vec::new());
+        return fail(
+            clock,
+            "failed to register signal source".to_string(),
+            Vec::new(),
+        );
     }
 
     let exit_code = loop {
@@ -316,6 +324,10 @@ pub fn run() -> i32 {
         }
     };
 
-    log::emit("shutdown", &data.state.clock, &[("code", exit_code.to_string())]);
+    log::emit(
+        "shutdown",
+        &data.state.clock,
+        &[("code", exit_code.to_string())],
+    );
     exit_code
 }

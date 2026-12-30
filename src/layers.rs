@@ -1,6 +1,6 @@
 use satuk::geometry::{Edges, Rect};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::{Size, Logical};
+use smithay::utils::{Logical, Size};
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::wlr_layer::{
     Anchor, ExclusiveZone, KeyboardInteractivity, Layer as ShellLayer, LayerSurface,
@@ -36,7 +36,10 @@ impl LayerEntry {
 
     pub fn committed(&self) -> Option<LayerSurfaceCachedState> {
         Some(with_states(self.wl_surface(), |states| {
-            *states.cached_state.get::<LayerSurfaceCachedState>().current()
+            *states
+                .cached_state
+                .get::<LayerSurfaceCachedState>()
+                .current()
         }))
     }
 

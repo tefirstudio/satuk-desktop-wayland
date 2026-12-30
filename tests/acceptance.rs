@@ -213,12 +213,21 @@ fn demo_client_maps_and_the_ipc_socket_drives_the_live_desktop() {
                 "focus follows the freshly mapped demo window"
             );
         }
-        if let Ok(status) = demo.0.wait()
-            && !status.success()
-        {
-            eprintln!(
-                "demo gate: the prebuilt demo client exits early against the pure Rust wayland server: {status}"
-            );
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            match demo.0.try_wait() {
+                Ok(Some(status)) => {
+                    if !status.success() {
+                        eprintln!(
+                            "demo gate: the prebuilt demo client exits early against the pure Rust wayland server: {status}"
+                        );
+                    }
+                    break;
+                }
+                Ok(None) if Instant::now() >= deadline => break,
+                Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+                Err(_) => break,
+            }
         }
     }
 

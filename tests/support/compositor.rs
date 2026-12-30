@@ -18,11 +18,25 @@ pub struct Compositor {
 
 impl Compositor {
     pub fn start(display: String, socket_name: String, runtime: PathBuf) -> Compositor {
+        Compositor::start_with(display, socket_name, runtime, &[])
+    }
+
+    pub fn start_with(
+        display: String,
+        socket_name: String,
+        runtime: PathBuf,
+        variables: &[(&str, String)],
+    ) -> Compositor {
         let exe = env!("CARGO_BIN_EXE_satuk-wayland");
-        let mut child = Command::new(exe)
+        let mut child = Command::new(exe);
+        child
             .env("DISPLAY", display)
             .env("WAYLAND_DISPLAY", &socket_name)
-            .env("XDG_RUNTIME_DIR", &runtime)
+            .env("XDG_RUNTIME_DIR", &runtime);
+        for (name, value) in variables {
+            child.env(name, value);
+        }
+        let mut child = child
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
             .spawn()

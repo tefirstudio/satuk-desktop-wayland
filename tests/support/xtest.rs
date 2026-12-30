@@ -1,5 +1,5 @@
 use std::thread::sleep;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use x11rb::connection::Connection;
 use x11rb::protocol::xtest::ConnectionExt as XtestConnectionExt;
@@ -20,8 +20,17 @@ pub struct Injector {
 
 impl Injector {
     pub fn connect(display: &str) -> Injector {
-        let (conn, _) = x11rb::connect(Some(display)).expect("test injector connects to Xvfb");
-        Injector { conn }
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            match x11rb::connect(Some(display)) {
+                Ok((conn, _)) => return Injector { conn },
+                Err(error) if Instant::now() < deadline => {
+                    let _ = error;
+                    sleep(Duration::from_millis(50));
+                }
+                Err(error) => panic!("test injector connects to Xvfb {display}: {error}"),
+            }
+        }
     }
 
     pub fn fake_key(&self, keycode: u8, press: bool) {

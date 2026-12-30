@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use calloop::generic::Generic;
 use calloop::signals::{Signal, Signals};
@@ -8,6 +9,7 @@ use smithay::input::{SeatState, keyboard::XkbConfig};
 use smithay::reexports::wayland_server::Display;
 use smithay::wayland::socket::ListeningSocketSource;
 
+use crate::ipc;
 use crate::locale::{Catalog, Locale};
 use crate::log::{self, Clock};
 use crate::policy::Policy;
@@ -20,6 +22,7 @@ pub const DEFAULT_WIDTH: i32 = 1366;
 pub const DEFAULT_HEIGHT: i32 = 768;
 pub const REPEAT_DELAY_MS: i32 = 400;
 pub const REPEAT_RATE_MS: i32 = 25;
+pub const IPC_DRAIN_INTERVAL: Duration = Duration::from_millis(100);
 
 struct LoopData {
     window: X11Window,
@@ -175,6 +178,8 @@ pub fn run() -> i32 {
     }
     log::emit("socket_ready", &clock, &[("socket", name.as_str())]);
 
+    let ipc_binding = ipc::bind(&name, catalog, &locale);
+
     let x11_fd = match window.fd() {
         Ok(fd) => fd,
         Err(err) => return fail(clock, err.to_string(), Vec::new()),
@@ -200,8 +205,49 @@ pub fn run() -> i32 {
         state,
         display,
     };
-    data.state.handle_effects(initial_effects);
+    data.state.execute(initial_effects);
     data.state.dirty = true;
+
+    match ipc_binding {
+        ipc::Binding::Ready(server, path, fd) => {
+            if handle
+                .insert_source(
+                    Generic::new(fd, Interest::READ, Mode::Level),
+                    |_readiness, _, data: &mut LoopData| {
+                        data.state.poll_ipc();
+                        Ok(PostAction::Continue)
+                    },
+                )
+                .is_err()
+            {
+                return fail(
+                    clock,
+                    "failed to register the ipc source".to_string(),
+                    Vec::new(),
+                );
+            }
+            data.state.ipc = Some(server);
+            log::emit(
+                "ipc_ready",
+                &clock,
+                &[("socket", path.display().to_string())],
+            );
+        }
+        ipc::Binding::Busy(message, path) => {
+            log::emit(
+                "ipc_busy",
+                &clock,
+                &[("socket", path.display().to_string()), ("error", message)],
+            );
+        }
+        ipc::Binding::Unavailable(message, path) => {
+            log::emit(
+                "ipc_unavailable",
+                &clock,
+                &[("socket", path.display().to_string()), ("error", message)],
+            );
+        }
+    }
 
     if handle
         .insert_source(socket_source, |stream, _, data: &mut LoopData| {
@@ -298,7 +344,7 @@ pub fn run() -> i32 {
     }
 
     let exit_code = loop {
-        match event_loop.dispatch(None, &mut data) {
+        match event_loop.dispatch(Some(IPC_DRAIN_INTERVAL), &mut data) {
             Ok(()) => {}
             Err(err) => {
                 let detail = err.to_string();
@@ -306,6 +352,7 @@ pub fn run() -> i32 {
                 break 1;
             }
         }
+        data.state.poll_ipc();
         if data.state.exit {
             break data.state.exit_code;
         }

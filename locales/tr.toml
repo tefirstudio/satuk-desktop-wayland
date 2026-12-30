@@ -3,6 +3,8 @@ socket_taken = "Wayland soketi {name} başka bir derleyici tarafından kullanıl
 runtime_dir = "XDG_RUNTIME_DIR ayarlı değil ya da bir dizin değil"
 backend = "{display} görüntüsü içinde iç içe arka uç başlatılamadı"
 keyboard = "Klavye başlatılamadı"
+ipc_taken = "IPC soketi {name} başka bir oturum tarafından kullanılıyor"
+ipc_unavailable = "IPC soketi {name} açılamadı"
 
 [info]
 starting = "Satuk Wayland derleyicisi başlatılıyor"

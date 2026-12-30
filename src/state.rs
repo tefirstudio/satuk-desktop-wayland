@@ -3,6 +3,7 @@ use std::sync::Arc;
 use satuk::effect::Effect;
 use satuk::event::{Drag, DragKind, Event, Phase, Request};
 use satuk::geometry::{Edges, Pos, Rect, Size};
+use satuk::ipc::Server;
 use satuk::window::{Kind, WindowId, WindowSpec};
 use smithay::backend::input::{AxisRelativeDirection, AxisSource, ButtonState, KeyState};
 use smithay::backend::renderer::utils::on_commit_buffer_handler;
@@ -96,6 +97,7 @@ pub struct Satuk {
     pub layer_keyboard: Option<WlSurface>,
     pub pointer_location: Point<f64, Logical>,
     pub drag: Option<DragState>,
+    pub ipc: Option<Server>,
     pub dirty: bool,
     pub first_frame_done: bool,
     pub exit: bool,
@@ -154,6 +156,7 @@ impl Satuk {
             layer_keyboard: None,
             pointer_location: Point::new(0.0, 0.0),
             drag: None,
+            ipc: None,
             dirty: false,
             first_frame_done: false,
             exit: false,
@@ -167,8 +170,37 @@ impl Satuk {
 
     pub fn apply(&mut self, event: Event) -> Vec<Effect> {
         let effects = self.policy.apply(event);
-        self.handle_effects(effects.clone());
+        self.execute(effects.clone());
         effects
+    }
+
+    pub fn execute(&mut self, effects: Vec<Effect>) {
+        self.handle_effects(effects.clone());
+        if let Some(server) = self.ipc.as_mut() {
+            server.broadcast(&effects);
+            let lost = server.notifications().len();
+            if lost > 0 {
+                log::emit(
+                    "ipc_subscriber_gone",
+                    &self.clock,
+                    &[("count", lost.to_string())],
+                );
+            }
+        }
+    }
+
+    pub fn poll_ipc(&mut self) {
+        let Some(server) = self.ipc.as_mut() else {
+            return;
+        };
+        let mut events = Vec::new();
+        let effects = server.poll(self.policy.desktop_mut(), &mut events);
+        for event in &events {
+            if let Ok(value) = serde_json::to_value(event) {
+                log::emit_value("ipc", &self.clock, value);
+            }
+        }
+        self.execute(effects);
     }
 
     pub fn handle_effects(&mut self, effects: Vec<Effect>) {
@@ -386,8 +418,7 @@ impl Satuk {
             tiled: None,
             flags: satuk::window::Flags::default(),
         };
-        let effects = self.apply(Event::WindowAdded(spec));
-        let _ = effects;
+        self.apply(Event::WindowAdded(spec));
         self.dirty = true;
     }
 
@@ -399,8 +430,7 @@ impl Satuk {
         if self.focused == Some(id) {
             self.focused = None;
         }
-        let effects = self.apply(Event::WindowRemoved(id));
-        let _ = effects;
+        self.apply(Event::WindowRemoved(id));
         self.dirty = true;
     }
 
@@ -498,7 +528,7 @@ impl Satuk {
                         };
                         if satuk.policy.is_bound(&chord) {
                             let effects = satuk.policy.apply(Event::Key(chord));
-                            satuk.handle_effects(effects);
+                            satuk.execute(effects);
                             log::emit("binding", &satuk.clock, &[("chord", chord.to_string())]);
                             FilterResult::Intercept(())
                         } else {
@@ -524,11 +554,10 @@ impl Satuk {
                         && let Some(id) = self.windows.id_for_surface(&surface)
                         && self.focused != Some(id)
                     {
-                        let effects = self.apply(Event::WindowRequest {
+                        self.apply(Event::WindowRequest {
                             window: id,
                             request: Request::Activate,
                         });
-                        self.handle_effects(effects);
                     }
                 }
                 let pointer = self.pointer.clone();
@@ -576,7 +605,7 @@ impl Satuk {
                 pointer: self.pointer_pos(),
             };
             let effects = self.policy.apply(Event::Drag(drag));
-            self.handle_effects(effects);
+            self.execute(effects);
             self.dirty = true;
         }
     }
@@ -590,7 +619,7 @@ impl Satuk {
             pointer: self.pointer_pos(),
         };
         let effects = self.policy.apply(Event::Drag(drag));
-        self.handle_effects(effects);
+        self.execute(effects);
         self.dirty = true;
     }
 
@@ -605,7 +634,7 @@ impl Satuk {
             pointer: self.pointer_pos(),
         };
         let effects = self.policy.apply(Event::Drag(drag));
-        self.handle_effects(effects);
+        self.execute(effects);
         self.dirty = true;
     }
 
@@ -658,7 +687,7 @@ impl Satuk {
                 output: self.output_entry.id,
                 reserved: edges,
             });
-            self.handle_effects(effects);
+            self.execute(effects);
             self.dirty = true;
         }
     }
@@ -789,8 +818,7 @@ impl CompositorHandler for Satuk {
                     if let Some(entry) = self.windows.get_mut(id) {
                         entry.min = (min.w, min.h);
                     }
-                    let effects = self.apply(Event::WindowMinSize { window: id, min });
-                    self.handle_effects(effects);
+                    self.apply(Event::WindowMinSize { window: id, min });
                 }
                 self.dirty = true;
             }
@@ -872,22 +900,20 @@ impl XdgShellHandler for Satuk {
         let Some(id) = self.windows.id_for_surface(surface.wl_surface()) else {
             return;
         };
-        let effects = self.apply(Event::WindowRequest {
+        self.apply(Event::WindowRequest {
             window: id,
             request: Request::Maximize(true),
         });
-        self.handle_effects(effects);
     }
 
     fn unmaximize_request(&mut self, surface: ToplevelSurface) {
         let Some(id) = self.windows.id_for_surface(surface.wl_surface()) else {
             return;
         };
-        let effects = self.apply(Event::WindowRequest {
+        self.apply(Event::WindowRequest {
             window: id,
             request: Request::Maximize(false),
         });
-        self.handle_effects(effects);
     }
 
     fn fullscreen_request(
@@ -898,33 +924,30 @@ impl XdgShellHandler for Satuk {
         let Some(id) = self.windows.id_for_surface(surface.wl_surface()) else {
             return;
         };
-        let effects = self.apply(Event::WindowRequest {
+        self.apply(Event::WindowRequest {
             window: id,
             request: Request::Fullscreen(true),
         });
-        self.handle_effects(effects);
     }
 
     fn unfullscreen_request(&mut self, surface: ToplevelSurface) {
         let Some(id) = self.windows.id_for_surface(surface.wl_surface()) else {
             return;
         };
-        let effects = self.apply(Event::WindowRequest {
+        self.apply(Event::WindowRequest {
             window: id,
             request: Request::Fullscreen(false),
         });
-        self.handle_effects(effects);
     }
 
     fn minimize_request(&mut self, surface: ToplevelSurface) {
         let Some(id) = self.windows.id_for_surface(surface.wl_surface()) else {
             return;
         };
-        let effects = self.apply(Event::WindowRequest {
+        self.apply(Event::WindowRequest {
             window: id,
             request: Request::Minimize,
         });
-        self.handle_effects(effects);
     }
 
     fn ack_configure(&mut self, surface: wl_surface::WlSurface, configure: Configure) {
@@ -949,11 +972,10 @@ impl XdgShellHandler for Satuk {
             return;
         };
         let (title, _, _, _) = Self::read_surface_metadata(surface.wl_surface());
-        let effects = self.apply(Event::WindowTitle {
+        self.apply(Event::WindowTitle {
             window: id,
             title: title.unwrap_or_default(),
         });
-        self.handle_effects(effects);
     }
 
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
@@ -966,8 +988,7 @@ impl XdgShellHandler for Satuk {
             .map(|entry| entry.mapped)
             .unwrap_or(false);
         if mapped {
-            let effects = self.apply(Event::WindowRemoved(id));
-            self.handle_effects(effects);
+            self.apply(Event::WindowRemoved(id));
         }
         self.windows.remove(id);
         if self.focused == Some(id) {

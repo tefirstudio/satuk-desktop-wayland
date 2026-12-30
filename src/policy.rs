@@ -35,12 +35,20 @@ impl Policy {
 
     pub fn apply(&mut self, event: Event) -> Vec<Effect> {
         let effects = self.desktop.apply(event);
-        for effect in &effects {
+        self.observe(&effects);
+        effects
+    }
+
+    pub fn observe(&mut self, effects: &[Effect]) {
+        for effect in effects {
             if let Effect::Bindings(list) = effect {
                 self.bindings = list.iter().copied().collect();
             }
         }
-        effects
+    }
+
+    pub fn desktop_mut(&mut self) -> &mut Desktop {
+        &mut self.desktop
     }
 
     pub fn is_bound(&self, chord: &Chord) -> bool {

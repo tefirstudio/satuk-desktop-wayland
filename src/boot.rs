@@ -276,6 +276,11 @@ pub fn run() -> i32 {
     };
     if handle
         .insert_source(signals, |_signal, _, data: &mut LoopData| {
+            log::emit(
+                "signal_exit",
+                &data.state.clock,
+                &[("signal", format!("{_signal:?}"))],
+            );
             data.state.exit = true;
             data.state.exit_code = 0;
         })

@@ -300,16 +300,22 @@ impl Satuk {
             let pending = self.windows.get(id).map(|entry| entry.toplevel.clone());
             if let Some(toplevel) = pending {
                 if let Some(serial) = toplevel.send_pending_configure() {
+                    let rect = self.windows.get(id).map(|entry| entry.configured);
                     if let Some(entry) = self.windows.get_mut(id) {
                         entry.acked = false;
                         entry.last_configure = Some(serial);
                     }
+                    let rect = rect.unwrap_or_default();
                     log::emit(
                         "configure",
                         &self.clock,
                         &[
-                            ("id", id.0.to_string().as_str()),
-                            ("serial", format!("{serial:?}").as_str()),
+                            ("id", id.0.to_string()),
+                            ("serial", format!("{serial:?}")),
+                            ("x", rect.x.to_string()),
+                            ("y", rect.y.to_string()),
+                            ("width", rect.w.to_string()),
+                            ("height", rect.h.to_string()),
                         ],
                     );
                 }
@@ -468,6 +474,7 @@ impl Satuk {
                 self.dirty = true;
             }
             crate::x11::WindowEvent::Close => {
+                log::emit("close_exit", &self.clock, &[] as &[(&str, &str)]);
                 self.exit = true;
             }
             crate::x11::WindowEvent::Key { code, state } => {
@@ -622,6 +629,7 @@ impl Satuk {
         entry.geometry = geometry;
         entry.exclusive = layers::reserved_edges(&state);
         entry.keyboard = entry.wants_keyboard(&state);
+        entry.configured = true;
         let surface = entry.surface.clone();
         if surface.alive() {
             surface.with_pending_state(|pending| {
@@ -654,7 +662,7 @@ impl Satuk {
         }
     }
 
-    pub fn on_layer_commit(&mut self, surface: &WlSurface) {
+    pub fn on_layer_commit(&mut self, surface: &WlSurface, has_buffer: bool) {
         let Some(index) = self
             .layer_list
             .iter()
@@ -662,12 +670,16 @@ impl Satuk {
         else {
             return;
         };
-        let has_buffer = Self::surface_has_buffer(surface);
         let was_mapped = self.layer_list[index].mapped;
-        if !was_mapped && has_buffer {
-            self.layer_list[index].mapped = true;
+        let was_configured = self.layer_list[index].configured;
+        let needs_configure = !was_configured || (!was_mapped && has_buffer);
+        let previous = self.layer_list[index].geometry;
+        if needs_configure || was_mapped {
             let output = self.output_rect();
             self.configure_layer_at(index, output);
+        }
+        if !was_mapped && has_buffer {
+            self.layer_list[index].mapped = true;
             let wants = self.layer_list[index].keyboard;
             if wants {
                 let focus = self.layer_list[index].wl_surface().clone();
@@ -676,8 +688,6 @@ impl Satuk {
                 let serial = SERIAL_COUNTER.next_serial();
                 keyboard.set_focus(self, Some(focus), serial);
             }
-            self.refresh_reserved();
-            self.dirty = true;
         } else if was_mapped && !has_buffer {
             self.layer_list[index].mapped = false;
             let still_holds = self
@@ -688,17 +698,11 @@ impl Satuk {
             if still_holds {
                 self.layer_keyboard = None;
             }
-            self.refresh_reserved();
             self.restore_window_focus();
+        }
+        self.refresh_reserved();
+        if self.layer_list[index].geometry != previous || needs_configure {
             self.dirty = true;
-        } else if was_mapped {
-            let previous = self.layer_list[index].geometry;
-            let output = self.output_rect();
-            self.configure_layer_at(index, output);
-            if self.layer_list[index].geometry != previous {
-                self.dirty = true;
-            }
-            self.refresh_reserved();
         }
     }
 
@@ -757,6 +761,7 @@ impl CompositorHandler for Satuk {
     }
 
     fn commit(&mut self, surface: &WlSurface) {
+        let has_buffer = Self::surface_has_buffer(surface);
         on_commit_buffer_handler::<Satuk>(surface);
         if let Some(id) = self.windows.id_for_surface(surface) {
             let mapped = self
@@ -764,7 +769,6 @@ impl CompositorHandler for Satuk {
                 .get(id)
                 .map(|entry| entry.mapped)
                 .unwrap_or(false);
-            let has_buffer = Self::surface_has_buffer(surface);
             if !mapped && has_buffer {
                 self.map_window(id);
             } else if mapped && !has_buffer {
@@ -792,8 +796,7 @@ impl CompositorHandler for Satuk {
             .iter()
             .any(|entry| entry.wl_surface() == surface)
         {
-            self.on_layer_commit(surface);
-            return;
+            self.on_layer_commit(surface, has_buffer);
         }
     }
 }
@@ -977,10 +980,6 @@ impl WlrLayerShellHandler for Satuk {
     ) {
         let entry = LayerEntry::new(surface, _layer);
         self.layer_list.push(entry);
-        let output = self.output_rect();
-        let index = self.layer_list.len() - 1;
-        self.configure_layer_at(index, output);
-        self.refresh_reserved();
         self.dirty = true;
     }
 

@@ -27,7 +27,8 @@ toml_edit = { version = "0.25", default-features = false, features = ["parse", "
 wayland-client = "0.31.15"
 wayland-protocols = { version = "0.32.13", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3.12", features = ["client"] }
-x11rb = { version = "0.14", features = ["xtest"] }
+x11rb = { version = "0.14", default-features = false, features = ["xtest"] }
+nix = { version = "0.30", default-features = false, features = ["signal", "user"] }
 
 [lints.rust]
 unsafe_code = "forbid"

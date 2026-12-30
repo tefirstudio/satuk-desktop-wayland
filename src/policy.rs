@@ -16,7 +16,10 @@ pub struct Policy {
 impl Policy {
     pub fn new(output: Output) -> (Policy, Vec<Effect>) {
         let (desktop, effects) = Desktop::new(Config::default(), vec![output]);
-        let bindings = Self::binding_map(&effects);
+        let mut bindings = desktop.config().bindings.iter().collect::<BTreeMap<_, _>>();
+        for (chord, action) in Self::binding_map(&effects) {
+            bindings.insert(chord, action);
+        }
         (Policy { desktop, bindings }, effects)
     }
 

@@ -14,7 +14,7 @@ name = "satuk-wayland"
 path = "src/main.rs"
 
 [dependencies]
-satuk-desktop-core = { git = "https://github.com/tefirstudio/satuk-desktop-core.git", rev = "a762556926d2b7a6bebb6297003bc85c3cc4ed59" }
+satuk-desktop-core = { git = "https://github.com/tefirstudio/satuk-desktop-core.git", rev = "f68153a9a4f30d1c1549eeaff2d2e4d260149804" }
 smithay = { git = "https://github.com/Smithay/smithay.git", rev = "0bb29c0e6719d72b8f77dfdd95d79cf0b6e78497", default-features = false, features = ["wayland_frontend", "renderer_pixman"] }
 x11rb = { version = "0.14", default-features = false }
 calloop = { version = "0.14.5", features = ["signals"] }

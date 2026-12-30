@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -29,6 +30,7 @@ struct LoopData {
     frame_target: FrameTarget,
     state: Satuk,
     display: Display<Satuk>,
+    runtime: PathBuf,
 }
 
 fn fail(clock: Clock, message: String, fields: Vec<(&str, String)>) -> i32 {
@@ -219,11 +221,16 @@ pub fn run() -> i32 {
         output_entry,
     );
 
+    let runtime = path
+        .parent()
+        .map(|parent| parent.to_path_buf())
+        .unwrap_or_else(std::env::temp_dir);
     let mut data = LoopData {
         window,
         frame_target,
         state,
         display,
+        runtime,
     };
     data.state.execute(initial_effects);
     data.state.dirty = true;
@@ -383,6 +390,14 @@ pub fn run() -> i32 {
                 log::emit("render_error", &data.state.clock, &[("error", detail)]);
                 break 1;
             }
+        }
+        let repaired = crate::keyboard::repair_outgoing(&data.runtime);
+        if repaired > 0 {
+            log::emit(
+                "keymap_repaired",
+                &data.state.clock,
+                &[("count", repaired.to_string())],
+            );
         }
         if let Err(err) = data.display.flush_clients() {
             let detail = err.to_string();
